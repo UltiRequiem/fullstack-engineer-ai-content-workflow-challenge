@@ -1,16 +1,63 @@
-import { useQuery } from "@tanstack/react-query";
-import { fetchHealth } from "./api/health";
+import { BrowserRouter, Link, Route, Routes, useParams } from "react-router";
+import { useProviders } from "./api/queries";
+import { Notice } from "./components/ui";
+import { useReviewer } from "./hooks/useReviewer";
+import { CampaignPage } from "./pages/CampaignPage";
+import { DashboardPage } from "./pages/DashboardPage";
 
 export function App() {
-	const health = useQuery({ queryKey: ["health"], queryFn: fetchHealth });
+	return (
+		<BrowserRouter>
+			<Layout />
+		</BrowserRouter>
+	);
+}
+
+function Layout() {
+	const providers = useProviders();
+	const [reviewer, setReviewer] = useReviewer();
+	const fake = providers.data?.providers.some((provider) => provider.is_fake);
 
 	return (
-		<main className="mx-auto max-w-2xl p-8">
-			<h1 className="font-semibold text-2xl">ACME Content Workflow</h1>
-			<p className="mt-2 text-gray-600">
-				API status:{" "}
-				{health.isPending ? "checking" : health.isError ? "unreachable" : "ok"}
-			</p>
-		</main>
+		<div className="min-h-screen bg-gray-50 text-gray-900">
+			<header className="border-gray-200 border-b bg-white">
+				<div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
+					<Link to="/" className="mr-auto font-semibold">
+						ACME Content Workflow
+					</Link>
+					<input
+						aria-label="Your name"
+						placeholder="Your name (optional)"
+						maxLength={80}
+						value={reviewer}
+						onChange={(event) => setReviewer(event.target.value)}
+						className="rounded-md border border-gray-300 px-2 py-1 text-sm"
+					/>
+				</div>
+			</header>
+			<main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+				{fake && (
+					<Notice tone="warning">
+						No AI key is configured. Drafts and translations come from an
+						offline fake provider and are placeholder text.
+					</Notice>
+				)}
+				<Routes>
+					<Route path="/" element={<DashboardPage />} />
+					<Route path="/campaigns/:id" element={<ById page={CampaignPage} />} />
+					<Route path="*" element={<p>Page not found.</p>} />
+				</Routes>
+			</main>
+		</div>
 	);
+}
+
+/** Keyed by id, so moving between pieces never carries form state across. */
+function ById({
+	page: Page,
+}: {
+	page: (props: { id: string }) => React.ReactNode;
+}) {
+	const { id = "" } = useParams();
+	return <Page key={id} id={id} />;
 }
