@@ -13,12 +13,16 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://content:content@localhost:5433/content"
 
-    # `auto`: Anthropic if its key is set, else OpenAI, else the offline fake.
-    ai_provider: Literal["auto", "anthropic", "openai", "fake"] = "auto"
+    # `auto`: the first of Anthropic, OpenAI and OpenRouter that has a key, else
+    # the offline fake.
+    ai_provider: Literal["auto", "anthropic", "openai", "openrouter", "fake"] = "auto"
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
     anthropic_model: str = "claude-opus-5-5"
     openai_model: str = "gpt-6.2-sol"
+    # A router that picks among the free models able to serve the request.
+    openrouter_model: str = "openrouter/free"
 
 
 @lru_cache

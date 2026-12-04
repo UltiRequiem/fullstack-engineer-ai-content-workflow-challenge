@@ -50,8 +50,10 @@ def settings_env(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator
     for name in (
         "ANTHROPIC_API_KEY",
         "OPENAI_API_KEY",
+        "OPENROUTER_API_KEY",
         "ANTHROPIC_MODEL",
         "OPENAI_MODEL",
+        "OPENROUTER_MODEL",
     ):
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()

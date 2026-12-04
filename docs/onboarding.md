@@ -33,9 +33,9 @@ Everything has a local default. To change something, copy `.env.example` to
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `AI_PROVIDER` | `auto` | `auto`, `anthropic`, `openai`, `fake` |
-| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | empty | Enable real providers |
-| `ANTHROPIC_MODEL`, `OPENAI_MODEL` | see `.env.example` | Model ids |
+| `AI_PROVIDER` | `auto` | `auto`, `anthropic`, `openai`, `openrouter`, `fake` |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | empty | Enable real providers |
+| `ANTHROPIC_MODEL`, `OPENAI_MODEL`, `OPENROUTER_MODEL` | see `.env.example` | Model ids |
 | `WEB_PORT`, `API_PORT`, `POSTGRES_PORT` | 8080, 8000, 5433 | Host ports |
 | `DATABASE_URL` | local Postgres on 5433 | Used when the API and tests run on the host |
 

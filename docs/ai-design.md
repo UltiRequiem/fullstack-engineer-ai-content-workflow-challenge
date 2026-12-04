@@ -48,15 +48,30 @@ async def complete(system: str, prompt: str, schema: type[T]) -> Completion[T]
 | --- | --- | --- |
 | Anthropic | `messages.create` | `output_config.format` JSON schema (`anthropic.transform_schema`), effort `low` |
 | OpenAI | `responses.create`, `store=False` | strict `json_schema` text format |
+| OpenRouter | OpenAI SDK, `chat.completions.create` against `openrouter.ai` | strict `json_schema`, `provider.require_parameters` |
 | Fake | none | builds deterministic answers from the prompt |
 
-`AI_PROVIDER=auto` picks Anthropic when its key is set, else OpenAI, else fake.
-With both keys, each request may choose a provider, which allows comparing the
-two on the same brief. The fake is never offered next to a real provider.
+`AI_PROVIDER=auto` picks the first of Anthropic, OpenAI and OpenRouter that has a
+key, else fake. With several keys, each request may choose a provider, which
+allows comparing them on the same brief. The fake is never offered next to a real provider.
 
 Models are configuration: `ANTHROPIC_MODEL` (default `claude-opus-5-5`) and
 `OPENAI_MODEL` (default `gpt-6.2-sol`). The Anthropic request sends `effort`, so
 a model that does not support that parameter will be rejected.
+
+### Free models through OpenRouter
+
+OpenRouter makes it possible to run against real models without paying. The
+default `OPENROUTER_MODEL=openrouter/free` is a router that picks a free model
+for each request, so quality and speed vary from run to run; the run history
+records which model answered. Pin a `:free` model id for consistent results.
+
+- Free use is limited to 20 requests a minute and 50 a day for accounts that
+  have bought less than 10 credits
+  ([limits](https://openrouter.ai/docs/api-reference/limits)). Each draft or
+  translation uses two requests.
+- Hosts of free models may keep or train on prompts. Do not send confidential
+  briefs.
 
 ## Prompting
 
@@ -81,6 +96,7 @@ For each response the adapter:
 1. Maps transport and HTTP errors to a fixed error code.
 2. Checks why the model stopped **before** reading text. Anthropic: anything but
    `end_turn` is an error. OpenAI: `failed`, `incomplete` and refusal parts.
+   OpenRouter: anything but `stop`, refusals, and errors sent with status 200.
 3. For Anthropic, joins the `text` blocks, because a thinking block can come
    first.
 4. Validates with Pydantic: required fields, no extra keys, length limits as
@@ -135,7 +151,7 @@ more: an injection eval set and output checks at least.
 
 ## Not verified
 
-- **No call to a real model has been made.** Both adapters are tested with the
+- **No generation has run against a real model.** The adapters are tested with the
   real SDK clients against a mock transport (`backend/test/test_providers.py`),
   which checks request shape and response handling, not the live API.
   Model ids, accepted parameters and output quality are unconfirmed.

@@ -23,7 +23,7 @@ flowchart LR
   A -- "SSE /api/events" --> N
   A <-- "SQL" --> P[(PostgreSQL)]
   P -- "LISTEN / NOTIFY" --> A
-  A -- "asyncio tasks" --> M[Anthropic / OpenAI / fake]
+  A -- "asyncio tasks" --> M[Anthropic / OpenAI / OpenRouter / fake]
 ```
 
 | Part | Role | Code |

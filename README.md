@@ -4,7 +4,7 @@ Solution to the [NaNLABS fullstack challenge](docs/challenge.md). Teams create
 campaigns, let a model draft and localize content, and review every suggestion
 before it is approved. All open browsers update live.
 
-FastAPI + PostgreSQL + React (Vite), Anthropic and OpenAI SDKs, Docker.
+FastAPI + PostgreSQL + React (Vite), Anthropic and OpenAI SDKs (plus OpenRouter free models), Docker.
 
 ![Reviewing an AI draft](docs/screenshots/review.png)
 
@@ -21,7 +21,7 @@ No API key is needed: without one the app uses an offline **fake provider**,
 labeled as such in the UI. For real drafts:
 
 ```bash
-cp .env.example .env     # set ANTHROPIC_API_KEY or OPENAI_API_KEY
+cp .env.example .env     # set ANTHROPIC_API_KEY, OPENAI_API_KEY or OPENROUTER_API_KEY
 docker compose up --build
 ```
 
@@ -47,7 +47,7 @@ make check   # lint, typecheck, tests, build
 | Review workflow | Draft → Suggested by AI → Reviewed → Approved / Rejected, plus reopen |
 | Accept, edit, reject | **Mark reviewed**, edit in place, **Approve**, **Reject** with a reason |
 | Real-time updates | Server-sent events fed by Postgres `LISTEN/NOTIFY` |
-| Two model vendors | Anthropic and OpenAI behind one protocol; pick per draft or translation when both are configured |
+| Model vendors | Anthropic, OpenAI and OpenRouter behind one protocol; pick per draft or translation when several are configured |
 
 ![Reviewing a translation](docs/screenshots/translation.png)
 
@@ -111,7 +111,7 @@ generation, simultaneous first translations, failures of each provider
 (through the real SDK clients with mocked HTTP), interrupted and expired runs,
 and live events over a real server.
 
-**Not verified:** no request has been sent to a real Anthropic or OpenAI model.
+**Not verified:** no generation has run against a real model from any provider.
 The adapters are tested only against mocked responses.
 
 ## Assumptions
@@ -148,7 +148,9 @@ The adapters are tested only against mocked responses.
 I built this with Claude Code. From the challenge brief and my constraints it
 produced a written plan, which went through two rounds of review by separate AI
 reviewers before implementation. Claude Code then wrote the code, tests and
-documentation in small commits.
+documentation in small commits. After the first version I added a requirement:
+the app must be able to use real models at no cost, which is why OpenRouter's
+free models are supported.
 
 What was checked, beyond the automated tests: the Docker stack was driven by a
 temporary script with two browser sessions (live updates, stale saves, review

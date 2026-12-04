@@ -11,6 +11,7 @@ from app.ai import tasks
 from app.ai.anthropic_provider import AnthropicProvider
 from app.ai.fake_provider import FakeProvider
 from app.ai.openai_provider import OpenAIProvider
+from app.ai.openrouter_provider import OpenRouterProvider
 from app.ai.provider import AIError, AIErrorCode, Provider
 from app.ai.registry import build_registry
 from app.config import Settings
@@ -106,6 +107,91 @@ def openai_provider(handler: Handler) -> OpenAIProvider:
     return OpenAIProvider(
         "test-key", "gpt-test", max_retries=0, http_client=client(handler)
     )
+
+
+def chat_completion(
+    text: str | None = DRAFT, finish_reason: str = "stop", refusal: str | None = None
+) -> dict[str, Any]:
+    return {
+        "id": "gen-1",
+        "object": "chat.completion",
+        "created": 0,
+        "model": "vendor/model-reported:free",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": finish_reason,
+                "message": {"role": "assistant", "content": text, "refusal": refusal},
+            }
+        ],
+        "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
+    }
+
+
+def openrouter_provider(handler: Handler) -> OpenRouterProvider:
+    return OpenRouterProvider(
+        "test-key", "openrouter/free", max_retries=0, http_client=client(handler)
+    )
+
+
+async def test_openrouter_requires_hosts_that_honor_the_schema() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.update(json.loads(request.content), url=str(request.url))
+        return httpx2.Response(200, json=chat_completion())
+
+    completion = await complete(openrouter_provider(handler))
+
+    assert completion.output.headline == "Stay cold"
+    assert (completion.model, completion.input_tokens, completion.output_tokens) == (
+        "vendor/model-reported:free",
+        11,
+        7,
+    )
+    assert seen["url"] == "https://openrouter.ai/api/v1/chat/completions"
+    assert seen["provider"] == {"require_parameters": True}
+    assert seen["response_format"]["json_schema"]["strict"] is True
+    assert [message["role"] for message in seen["messages"]] == ["system", "user"]
+
+
+@pytest.mark.parametrize(
+    ("payload", "code"),
+    [
+        (chat_completion(finish_reason="length"), AIErrorCode.TRUNCATED),
+        (chat_completion(finish_reason="content_filter"), AIErrorCode.REFUSAL),
+        (chat_completion(None, refusal="No."), AIErrorCode.REFUSAL),
+        (chat_completion(finish_reason="error"), AIErrorCode.UNAVAILABLE),
+        (chat_completion(finish_reason="tool_calls"), AIErrorCode.INVALID_OUTPUT),
+        (chat_completion("Sure! Here is a draft."), AIErrorCode.INVALID_OUTPUT),
+        (chat_completion(None), AIErrorCode.INVALID_OUTPUT),
+        ({"error": {"code": 429, "message": "x"}}, AIErrorCode.RATE_LIMITED),
+        ({"error": {"code": 502, "message": "x"}}, AIErrorCode.UNAVAILABLE),
+    ],
+)
+async def test_unusable_openrouter_answers_become_typed_errors(
+    payload: dict[str, Any], code: AIErrorCode
+) -> None:
+    provider = openrouter_provider(lambda _: httpx2.Response(200, json=payload))
+
+    with pytest.raises(AIError) as raised:
+        await complete(provider)
+
+    assert raised.value.code is code
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [(402, AIErrorCode.RATE_LIMITED), (408, AIErrorCode.TIMEOUT)],
+)
+async def test_openrouter_specific_statuses(status: int, code: AIErrorCode) -> None:
+    body = {"error": {"code": status, "message": "x"}}
+    provider = openrouter_provider(lambda _: httpx2.Response(status, json=body))
+
+    with pytest.raises(AIError) as raised:
+        await complete(provider)
+
+    assert raised.value.code is code
 
 
 async def test_anthropic_sends_a_schema_constrained_request() -> None:
@@ -207,7 +293,9 @@ async def test_unusable_answers_become_typed_errors(
     assert raised.value.code is code
 
 
-@pytest.mark.parametrize("make", [anthropic_provider, openai_provider])
+@pytest.mark.parametrize(
+    "make", [anthropic_provider, openai_provider, openrouter_provider]
+)
 @pytest.mark.parametrize(
     ("status", "code"),
     [
@@ -230,7 +318,9 @@ async def test_http_failures_become_typed_errors(
     assert "secret vendor detail" not in raised.value.message
 
 
-@pytest.mark.parametrize("make", [anthropic_provider, openai_provider])
+@pytest.mark.parametrize(
+    "make", [anthropic_provider, openai_provider, openrouter_provider]
+)
 @pytest.mark.parametrize(
     ("failure", "code"),
     [
@@ -309,6 +399,12 @@ async def test_fake_provider_answers_every_task() -> None:
             "anthropic",
         ),
         ({"openai_api_key": "o"}, ["openai"], "openai"),
+        ({"openrouter_api_key": "r"}, ["openrouter"], "openrouter"),
+        (
+            {"openai_api_key": "o", "openrouter_api_key": "r"},
+            ["openai", "openrouter"],
+            "openai",
+        ),
         ({"ai_provider": "fake", "anthropic_api_key": "a"}, ["fake"], "fake"),
         ({"ai_provider": "anthropic"}, [], "anthropic"),
     ],
