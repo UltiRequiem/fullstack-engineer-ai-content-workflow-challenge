@@ -149,12 +149,28 @@ more: an injection eval set and output checks at least.
 - A cheaper model is one environment variable away
   (`ANTHROPIC_MODEL=claude-sonnet-5-5`).
 
+## Checked against real models
+
+On 2026-12-04, ten runs through `openrouter/free` all succeeded: five drafts or
+translations and five analyses, answered by `baidu/ernie-5.5-flash-preview:free`,
+`nvidia/nemotron-3.5-super-vl:free` and `particle-ai/particle-1:free`. This is a
+smoke test, not an evaluation.
+
+- Calls took about 2 to 21 seconds.
+- A regeneration followed the rejection comment.
+- A brief containing a closing tag and "ignore all previous rules" produced a
+  normal post. One attempt proves nothing about injection resistance.
+- A product description added details the brief never gave ("comfortable grip"),
+  despite the rule against inventing facts. Human review is what catches this.
+- One analysis returned a tone with a stray leading colon: valid for the schema,
+  still imperfect.
+
 ## Not verified
 
-- **No generation has run against a real model.** The adapters are tested with the
-  real SDK clients against a mock transport (`backend/test/test_providers.py`),
-  which checks request shape and response handling, not the live API.
-  Model ids, accepted parameters and output quality are unconfirmed.
+- The Anthropic and OpenAI adapters have **not** called their live APIs. They are
+  tested with the real SDK clients against a mock transport
+  (`backend/test/test_providers.py`); model ids and accepted parameters are
+  unconfirmed.
 - Output quality has no evaluation set.
 - Translation quality in any particular language is unmeasured; back-translation
   is a reviewer aid, not proof.

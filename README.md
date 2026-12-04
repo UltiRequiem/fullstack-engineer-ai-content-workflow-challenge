@@ -111,8 +111,11 @@ generation, simultaneous first translations, failures of each provider
 (through the real SDK clients with mocked HTTP), interrupted and expired runs,
 and live events over a real server.
 
-**Not verified:** no generation has run against a real model from any provider.
-The adapters are tested only against mocked responses.
+**Real models:** on 2026-12-04, ten runs (drafts, one translation to `es-ES`,
+analyses) through OpenRouter's free router all succeeded.
+
+**Not verified:** the Anthropic and OpenAI adapters have only been tested against
+mocked responses.
 
 ## Assumptions
 
