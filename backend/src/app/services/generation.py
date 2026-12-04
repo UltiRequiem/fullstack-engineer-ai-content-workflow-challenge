@@ -20,10 +20,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import schemas
 from app.ai import tasks
 from app.ai.provider import AIError, AIErrorCode, Completion, Provider
 from app.ai.registry import ProviderRegistry
-from app.api import schemas
 from app.db import get_sessionmaker
 from app.domain.review import Action, next_state
 from app.errors import AppError, ErrorCode
@@ -458,6 +458,8 @@ async def _build_task(session: AsyncSession, run: AIGeneration) -> tasks.Task[An
         kind=piece.kind,
         source_locale=campaign.source_locale,
         target_locale=piece.locale,
+        name=piece.name,
+        brief=piece.brief,
         headline=source.headline,
         body=source.body,
         current_draft=current_draft,

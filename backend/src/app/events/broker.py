@@ -20,7 +20,7 @@ from app.events.notify import CHANNEL
 logger = logging.getLogger(__name__)
 
 QUEUE_SIZE = 100
-MAX_BACKOFF_SECONDS = 10.0
+MAX_BACKOFF_SECONDS = 3.0
 
 
 @dataclass(frozen=True)
@@ -84,10 +84,9 @@ class EventBroker:
                     self.publish(RESYNC)
                     async for notification in connection.notifies():
                         self.publish(Event("change", json.loads(notification.payload)))
-            except (psycopg.Error, OSError):
-                logger.warning(
-                    "event listener lost the database; retrying", exc_info=True
-                )
+            # Anything at all: if this task ends, live updates silently stop.
+            except Exception:
+                logger.warning("event listener failed; reconnecting", exc_info=True)
             self.listening.clear()
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, MAX_BACKOFF_SECONDS)

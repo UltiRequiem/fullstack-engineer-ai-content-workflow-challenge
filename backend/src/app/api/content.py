@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter, Depends
 
-from app.api import schemas
+from app import schemas
 from app.api.deps import Runner
 from app.db import Session
 from app.services import content, generation

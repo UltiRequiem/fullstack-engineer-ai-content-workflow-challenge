@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api import schemas
+from app import schemas
 from app.domain.review import Action, allowed_actions, next_state
 from app.errors import AppError, ErrorCode
 from app.events.notify import notify
@@ -185,14 +185,19 @@ async def edit_text(
         if piece.current_version_id
         else None
     )
+    # A corrected translation is still a translation of the same source text;
+    # one written by hand from scratch is of the original as it is now.
+    source_version_id = previous.source_version_id if previous else None
+    if previous is None and piece.source_piece_id:
+        original = await session.get_one(ContentPiece, piece.source_piece_id)
+        source_version_id = original.current_version_id
     version = await add_version(
         session,
         piece,
         headline=data.headline,
         body=data.body,
         origin=VersionOrigin.HUMAN,
-        # A corrected translation is still a translation of the same source text.
-        source_version_id=previous.source_version_id if previous else None,
+        source_version_id=source_version_id,
     )
     record_event(
         session, piece, Action.EDIT, version_id=version.id, reviewer=data.reviewer
@@ -328,7 +333,9 @@ async def get_detail(
         )
     )
     source = None
+    source_busy = False
     if piece.source_piece_id:
+        source_busy = await is_busy(session, piece.source_piece_id)
         original = await session.get_one(ContentPiece, piece.source_piece_id)
         if original.current_version_id:
             text = await session.get_one(ContentVersion, original.current_version_id)
@@ -355,6 +362,7 @@ async def get_detail(
             is_translation=piece.source_piece_id is not None,
             busy=summary.busy,
             analyzing=analyzing,
+            source_busy=source_busy,
         ),
         versions=[schemas.VersionOut.model_validate(version) for version in versions],
         generations=[schemas.GenerationOut.model_validate(run) for run in generations],

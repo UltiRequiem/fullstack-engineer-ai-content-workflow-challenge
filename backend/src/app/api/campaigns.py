@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter
 
-from app.api import schemas
+from app import schemas
 from app.db import Session
 from app.services import campaigns, content
 

@@ -37,7 +37,10 @@ Everything has a local default. To change something, copy `.env.example` to
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | empty | Enable real providers |
 | `ANTHROPIC_MODEL`, `OPENAI_MODEL` | see `.env.example` | Model ids |
 | `WEB_PORT`, `API_PORT`, `POSTGRES_PORT` | 8080, 8000, 5433 | Host ports |
-| `DATABASE_URL` | local Postgres on 5433 | Used when the API runs on the host |
+| `DATABASE_URL` | local Postgres on 5433 | Used when the API and tests run on the host |
+
+`API_PORT` and `WEB_PORT` apply to Docker only; `make dev` uses 8000 and 5173.
+If you change `POSTGRES_PORT`, change the port in `DATABASE_URL` too.
 
 Restart the API after changing `.env` (`docker compose up -d` recreates it).
 
@@ -65,7 +68,7 @@ Restart the API after changing `.env` (`docker compose up -d` recreates it).
 | 5 | `backend/src/app/ai/provider.py`, `tasks.py` | Contract and prompts |
 | 6 | `backend/src/app/ai/anthropic_provider.py` | Handling a real response |
 | 7 | `backend/src/app/events/broker.py`, `api/events.py` | Live updates |
-| 8 | `backend/src/app/api/` | Thin routes, schemas, one error shape |
+| 8 | `backend/src/app/api/`, `schemas.py` | Thin routes, request and response bodies, one error shape |
 | 9 | `frontend/src/hooks/useLiveEvents.ts` | Reconnect and refetch |
 | 10 | `frontend/src/components/Editor.tsx` | Not losing unsaved text |
 | 11 | `backend/test/test_generation.py` | The edge cases, as examples |
@@ -121,12 +124,15 @@ cd frontend && pnpm vitest run src/test/ContentPage.test.tsx
 
 ### Add a review state or action
 
-1. Edit `domain/review.py` (`ReviewState`, `Action`, `TRANSITIONS`).
-2. Update `LEGAL` in `test/test_review.py`.
-3. Create a migration (the state is a checked string) and review it by hand:
-   autogenerate does not detect changes to check constraints.
-4. Mirror it in `frontend/src/api/types.ts`, `labels.ts` and
-   `components/ReviewActions.tsx`.
+1. Edit `domain/review.py`: `ReviewState`, `Action`, `TRANSITIONS`, and for an
+   action also `PieceAction` and the tuple in `allowed_actions`.
+2. For an action, add it to `ReviewAction` in `schemas.py`.
+3. Update `LEGAL` in `test/test_review.py`.
+4. Create a migration (states and actions are checked strings) and write it by
+   hand: autogenerate does not detect changes to check constraints.
+5. Mirror it in the frontend: `api/types.ts`, `labels.ts`,
+   `components/ui.tsx` (`STATE_STYLES`), `components/ReviewActions.tsx` and
+   `components/History.tsx`.
 
 ### Add a field
 
@@ -136,7 +142,7 @@ cd frontend && pnpm vitest run src/test/ContentPage.test.tsx
    cd backend && uv run alembic revision --autogenerate -m "add field"
    uv run alembic upgrade head && uv run alembic check
    ```
-2. Add it to `api/schemas.py` and the service that writes it.
+2. Add it to `schemas.py` and the service that writes it.
 3. Mirror it in `frontend/src/api/types.ts`.
 
 ## Debugging
@@ -155,7 +161,7 @@ curl -N http://localhost:8080/api/events     # watch live events
 | Badge stays "reconnecting…" | API is down: check `docker compose logs backend` |
 | "The provider 'x' is not configured" | `AI_PROVIDER` names a provider without a key |
 | Run fails with `bad_request` | The model id or a request parameter was rejected |
-| Piece stuck on "AI is writing" | It expires after 5 minutes, or restart the API |
+| Piece stuck on "AI is writing" | A run older than 5 minutes expires when the piece is read; restarting the API also releases it |
 | Start over | `docker compose down -v` deletes the database volume |
 
 ## Next

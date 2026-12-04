@@ -60,6 +60,8 @@ export function stubApi(content: ContentDetail) {
 		writeResponse: () => Response.json(server.content),
 	};
 	vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+		if (url === "/api/providers")
+			return Response.json({ default: "fake", providers: [] });
 		if ((init.method ?? "GET") === "GET") return Response.json(server.content);
 		server.writes.push({
 			method: init.method ?? "GET",

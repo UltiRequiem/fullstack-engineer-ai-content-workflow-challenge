@@ -275,6 +275,8 @@ async def test_fake_provider_answers_every_task() -> None:
         kind="headline",
         source_locale="en-US",
         target_locale="es-ES",
+        name="Hero",
+        brief="At most six words.",
         headline="Stay cold",
         body="All day.",
         current_draft=None,
@@ -292,6 +294,7 @@ async def test_fake_provider_answers_every_task() -> None:
         analysis.system, analysis.prompt, analysis.schema
     )
 
+    assert "At most six words." in translation.prompt
     assert translated.output.headline == "[es-ES] Stay cold"
     assert analyzed.output.keywords[0] == "bottle"
 

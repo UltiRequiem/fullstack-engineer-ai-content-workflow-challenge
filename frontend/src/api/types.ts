@@ -1,4 +1,4 @@
-// Mirrors backend/src/app/api/schemas.py.
+// Mirrors backend/src/app/schemas.py.
 
 export type ReviewState =
 	| "draft"
@@ -21,7 +21,8 @@ export type PieceAction =
 	| "reopen"
 	| "generate"
 	| "translate"
-	| "analyze";
+	| "analyze"
+	| "retranslate";
 
 export type ReviewAction = "mark_reviewed" | "approve" | "reject" | "reopen";
 

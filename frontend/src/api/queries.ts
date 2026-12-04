@@ -35,6 +35,8 @@ export const useContent = (id: string) =>
 	useQuery({
 		queryKey: ["content", id],
 		queryFn: ({ signal }) => api.content(id, signal),
+		// A run that died silently sends no event; reading the piece expires it.
+		refetchInterval: (query) => (query.state.data?.busy ? 30_000 : false),
 	});
 
 export const useProviders = () =>

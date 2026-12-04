@@ -37,6 +37,8 @@ class PieceAction(StrEnum):
     GENERATE = "generate"
     TRANSLATE = "translate"
     ANALYZE = "analyze"
+    # On a translation: ask for a new one from its original.
+    RETRANSLATE = "retranslate"
 
 
 S = ReviewState
@@ -87,8 +89,12 @@ def allowed_actions(
     is_translation: bool,
     busy: bool,
     analyzing: bool,
+    source_busy: bool = False,
 ) -> list[PieceAction]:
-    """`busy` means a generate or translate run is writing to this piece."""
+    """`busy` means a generate or translate run is writing to this piece.
+
+    `source_busy` says the same about a translation's original.
+    """
     allowed: list[PieceAction] = []
     if not busy:
         for action in (
@@ -103,8 +109,12 @@ def allowed_actions(
             except InvalidTransition:
                 continue
             allowed.append(PieceAction(action.value))
-        if not is_translation:
-            if state in TRANSITIONS[Action.AI_RESULT]:
+        ai_may_write = state in TRANSITIONS[Action.AI_RESULT]
+        if is_translation:
+            if ai_may_write and not source_busy:
+                allowed.append(PieceAction.RETRANSLATE)
+        else:
+            if ai_may_write:
                 allowed.append(PieceAction.GENERATE)
             if has_version:
                 allowed.append(PieceAction.TRANSLATE)

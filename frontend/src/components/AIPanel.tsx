@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { api, type NewGeneration } from "../api/client";
-import { useProviders, useWrite } from "../api/queries";
+import { useWrite } from "../api/queries";
 import type { ContentDetail } from "../api/types";
-import { Button, Card, ErrorNotice, Select, TextArea } from "./ui";
+import { ProviderSelect } from "./ProviderSelect";
+import { Button, Card, ErrorNotice, TextArea } from "./ui";
 
 /** Drafting: a new AI text for an original, or re-translating a translation. */
 export function AIPanel({
@@ -17,22 +18,22 @@ export function AIPanel({
 			? (content.review_events.find((event) => event.action === "reject")
 					?.comment ?? "")
 			: "";
-	// `null` until typed, so a rejection comment arriving later still pre-fills.
-	const [typed, setTyped] = useState<string | null>(null);
-	const instructions = typed ?? rejection;
+	// Typed instructions belong to the text they were written about: they survive
+	// a failed run and are dropped once a new version arrives.
+	const about = content.versions[0]?.id;
+	const [typed, setTyped] = useState<{ text: string; about?: string }>();
+	const instructions = typed && typed.about === about ? typed.text : rejection;
 	const [provider, setProvider] = useState("");
-	const providers = useProviders();
 	const source = content.source;
 	const run = useWrite(
 		({ pieceId, ...data }: NewGeneration & { pieceId: string }) =>
 			api.generate(pieceId, data),
-		() => setTyped(null),
 	);
 
 	const canGenerate = content.allowed_actions.includes("generate");
 	// A translation is rewritten from its original, so the request goes there.
 	const canRetranslate =
-		source !== null && !content.busy && content.review_state !== "approved";
+		source !== null && content.allowed_actions.includes("retranslate");
 	if (!canGenerate && !canRetranslate) return null;
 
 	function start() {
@@ -80,22 +81,9 @@ export function AIPanel({
 				}
 				maxLength={1000}
 				value={instructions}
-				onChange={(event) => setTyped(event.target.value)}
+				onChange={(event) => setTyped({ text: event.target.value, about })}
 			/>
-			{(providers.data?.providers.length ?? 0) > 1 && (
-				<Select
-					label="Provider"
-					value={provider}
-					onChange={(event) => setProvider(event.target.value)}
-				>
-					<option value="">Default ({providers.data?.default})</option>
-					{providers.data?.providers.map((option) => (
-						<option key={option.name} value={option.name}>
-							{option.name} · {option.model}
-						</option>
-					))}
-				</Select>
-			)}
+			<ProviderSelect value={provider} onChange={setProvider} />
 			<ErrorNotice error={run.error} />
 			<Button
 				variant="primary"

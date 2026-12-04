@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api import schemas
+from app import schemas
 from app.errors import AppError, ErrorCode
 from app.events.notify import notify
 from app.models import Campaign, ContentPiece

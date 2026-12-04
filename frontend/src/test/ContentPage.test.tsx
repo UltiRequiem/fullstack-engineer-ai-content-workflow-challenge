@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
+import { unsavedDrafts } from "../components/Editor";
 import { ContentPage } from "../pages/ContentPage";
 import { contentDetail, renderWithQuery, stubApi } from "./helpers";
 
 afterEach(() => {
 	cleanup();
+	unsavedDrafts.clear();
 	vi.unstubAllGlobals();
 });
 
@@ -88,6 +90,57 @@ test("rejecting requires a reason and sends it", async () => {
 			action: "reject",
 			comment: "Too long",
 			expected_version: 2,
+		}),
+	);
+});
+
+test("unsaved text survives leaving the page and coming back", async () => {
+	stubApi(contentDetail());
+	open();
+	await screen.findByRole("button", { name: "Approve" });
+	fireEvent.change(headline(), { target: { value: "Half written" } });
+
+	cleanup();
+	open();
+
+	await screen.findByRole("button", { name: "Approve" });
+	expect(headline().value).toBe("Half written");
+});
+
+test("translating again goes to the original with both versions", async () => {
+	const server = stubApi(
+		contentDetail({
+			id: "piece-2",
+			locale: "es-ES",
+			version: 7,
+			source_piece_id: "piece-1",
+			allowed_actions: ["edit", "retranslate"],
+			source: {
+				piece_id: "piece-1",
+				version: 4,
+				locale: "en-US",
+				headline: "Stay cold",
+				body: "All day.",
+			},
+		}),
+	);
+	// Replacing reviewed text asks first.
+	vi.stubGlobal("confirm", () => true);
+	open();
+
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Translate again" }),
+	);
+
+	await waitFor(() =>
+		expect(server.writes[0]).toMatchObject({
+			url: "/api/content/piece-1/generations",
+			body: {
+				kind: "translate",
+				expected_version: 4,
+				target_locale: "es-ES",
+				expected_target_version: 7,
+			},
 		}),
 	);
 });

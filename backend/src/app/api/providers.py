@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api import schemas
+from app import schemas
 from app.api.deps import Runner
 
 router = APIRouter(tags=["providers"])

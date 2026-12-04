@@ -47,7 +47,7 @@ make check   # lint, typecheck, tests, build
 | Review workflow | Draft → Suggested by AI → Reviewed → Approved / Rejected, plus reopen |
 | Accept, edit, reject | **Mark reviewed**, edit in place, **Approve**, **Reject** with a reason |
 | Real-time updates | Server-sent events fed by Postgres `LISTEN/NOTIFY` |
-| Two model vendors | Anthropic and OpenAI behind one protocol; pick per request when both are configured |
+| Two model vendors | Anthropic and OpenAI behind one protocol; pick per draft or translation when both are configured |
 
 ![Reviewing a translation](docs/screenshots/translation.png)
 
@@ -78,12 +78,12 @@ layout: one tool for formatting and linting. The backend uses ruff and mypy
 
 | Decision | Reason | Tradeoff |
 | --- | --- | --- |
-| Python + FastAPI | Typed request and response models, async fits slow model calls | |
+| Python + FastAPI | Typed request and response models; async suits slow model calls | Background work needs care without a job queue |
 | **REST** rather than GraphQL | The domain is resources plus a few commands, with one client. Status codes carry conflicts well, and OpenAPI comes free | The detail endpoint returns more than some views need |
 | **SSE** rather than WebSockets | Only the server pushes | A second channel would be needed for presence or co-editing |
 | Postgres `LISTEN/NOTIFY` | Events are delivered only on commit, with no extra service | Not durable; clients refetch after any gap |
 | `202` + in-process tasks | Nobody waits on a request, everyone sees progress | Assumes one API process; a job queue is the next step |
-| Server-owned state machine | One pure module; the UI renders `allowed_actions` | |
+| Server-owned state machine | One pure module; the UI renders `allowed_actions` | The UI waits for the server to know what is possible |
 | Versioned text, optimistic lock and row lock | No lost updates between people, or between people and the model | Conflicts are reported, not merged |
 | Own provider protocol, **no LangChain** | The "chain" is generate or translate, then analyze: a few lines of code | Revisit with tools, retrieval or branching |
 | No Redis, Kafka or Kubernetes | Nothing here needs them yet | |
@@ -122,6 +122,10 @@ The adapters are tested only against mocked responses.
   pieces, not from other translations.
 - Everyone using the app is a trusted team member.
 - Content is short marketing copy: a headline and a body.
+- Any original with text can be translated, reviewed or not: translations have
+  their own review.
+- Changing an original does not revoke an approved translation. It is flagged
+  "Source changed" and a person decides.
 
 ## Limitations
 
@@ -149,6 +153,8 @@ documentation in small commits.
 What was checked, beyond the automated tests: the Docker stack was driven by a
 temporary script with two browser sessions (live updates, stale saves, review
 flow, translation), and with the API and the database restarted underneath it.
-That found problems that were then fixed, among them nginx keeping a stale
-address after the API container was recreated, and an old AI error staying on a
-piece after a person had rewritten it.
+A final round of AI review of the branch, and mutation checks on the key tests,
+followed. Together these found problems that were then fixed, among them nginx
+keeping a stale address after the API container was recreated, real keys in
+`.env` leaking into the tests, and a guard against late model results that no
+test exercised.

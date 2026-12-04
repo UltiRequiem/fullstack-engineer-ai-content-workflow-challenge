@@ -42,10 +42,18 @@ def database_url() -> Iterator[str]:
 @pytest.fixture(autouse=True)
 def settings_env(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """A developer's `.env` must never make the tests call a real provider."""
+    # Blank variables do not override the file (`env_ignore_empty`), so the
+    # file has to be switched off.
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("AI_PROVIDER", "fake")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
-    monkeypatch.setenv("OPENAI_API_KEY", "")
+    for name in (
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_MODEL",
+        "OPENAI_MODEL",
+    ):
+        monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

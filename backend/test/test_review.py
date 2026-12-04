@@ -83,11 +83,25 @@ def test_a_running_writer_leaves_only_analysis() -> None:
 
 def test_translations_cannot_be_generated_or_translated_again() -> None:
     assert actions(S.AI_SUGGESTED, is_translation=True) == {
+        P.RETRANSLATE,
         P.EDIT,
         P.MARK_REVIEWED,
         P.REJECT,
         P.ANALYZE,
     }
+
+
+def test_a_translation_waits_for_its_busy_original() -> None:
+    offered = allowed_actions(
+        S.AI_SUGGESTED,
+        has_version=True,
+        is_translation=True,
+        busy=False,
+        analyzing=False,
+        source_busy=True,
+    )
+
+    assert P.RETRANSLATE not in offered
 
 
 def test_analysis_is_not_offered_while_one_is_running() -> None:

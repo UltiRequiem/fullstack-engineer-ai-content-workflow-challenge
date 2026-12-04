@@ -15,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, field_validator
 # Stored with every run, so a change in output can be traced to a change here.
 PROMPT_VERSION = "1"
 
+MAX_HEADLINE = 300
+MAX_BODY = 10_000
 MAX_KEYWORDS = 8
 MAX_NOTES = 6
 
@@ -22,6 +24,9 @@ MAX_NOTES = 6
 class _Output(BaseModel):
     # Required fields and no extra keys: both vendors' strict modes need this.
     model_config = ConfigDict(extra="forbid")
+
+
+LIMITS = f"The headline is at most {MAX_HEADLINE} characters and the body at most {MAX_BODY}."
 
 
 # Length limits are validators rather than schema keywords, because not every
@@ -40,12 +45,12 @@ class Draft(_Output):
     @field_validator("headline")
     @classmethod
     def headline_length(cls, value: str) -> str:
-        return _bounded(value, 300)
+        return _bounded(value, MAX_HEADLINE)
 
     @field_validator("body")
     @classmethod
     def body_length(cls, value: str) -> str:
-        return _bounded(value, 10_000)
+        return _bounded(value, MAX_BODY)
 
 
 class Translation(Draft):
@@ -152,6 +157,7 @@ def generate(
 in the locale {locale}: a headline and a body suited to that format.
 If a current draft is given, write a better alternative and address the \
 reviewer feedback if there is any.
+{LIMITS}
 {RULES}"""
     prompt = (
         campaign.blocks()
@@ -170,6 +176,8 @@ def translate(
     kind: str,
     source_locale: str,
     target_locale: str,
+    name: str,
+    brief: str,
     headline: str,
     body: str,
     current_draft: str | None,
@@ -182,9 +190,12 @@ every claim the same.
 Return the localized headline and body, short localization notes explaining the \
 non-literal choices (in English), and a literal back-translation of your result \
 into {source_locale} so a reviewer who cannot read {target_locale} can check it.
+{LIMITS}
 {RULES}"""
     prompt = (
         campaign.blocks()
+        + block("content_name", name)
+        + block("content_brief", brief)
         + block("source_headline", headline)
         + block("source_body", body)
         + block("current_draft", current_draft)

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 export type LiveStatus = "connecting" | "live" | "reconnecting";
 
-const MAX_DELAY_MS = 10_000;
+const MAX_DELAY_MS = 3_000;
 
 /**
  * Events carry no data, only "something changed". Everything on screen is

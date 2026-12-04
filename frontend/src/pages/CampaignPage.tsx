@@ -108,9 +108,11 @@ function NewPieceForm({ campaignId }: { campaignId: string }) {
 				kind: data.kind,
 				name: data.name,
 				brief: data.brief,
-				initial_text: data.headline
-					? { headline: data.headline, body: data.body }
-					: undefined,
+				// Either field means there is text; the form then requires both.
+				initial_text:
+					data.headline || data.body
+						? { headline: data.headline, body: data.body }
+						: undefined,
 			}),
 		(piece) => navigate(`/content/${piece.id}`),
 	);
@@ -142,12 +144,17 @@ function NewPieceForm({ campaignId }: { campaignId: string }) {
 					maxLength={2000}
 					{...set("brief")}
 				/>
-				<details>
+				<details open={form.headline || form.body ? true : undefined}>
 					<summary className="cursor-pointer text-gray-600 text-sm">
 						I already have text
 					</summary>
 					<div className="mt-2 space-y-3">
-						<Input label="Headline" maxLength={300} {...set("headline")} />
+						<Input
+							label="Headline"
+							required={form.body !== ""}
+							maxLength={300}
+							{...set("headline")}
+						/>
 						<TextArea
 							label="Body"
 							required={form.headline !== ""}

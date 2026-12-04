@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import { useShowContent, useWrite } from "../api/queries";
 import type { ContentDetail, ReviewAction } from "../api/types";
 import { useReviewer } from "../hooks/useReviewer";
-import { Button, ErrorNotice, TextArea } from "./ui";
+import { Button, ErrorNotice, Notice, TextArea } from "./ui";
 
 const ACTIONS: {
 	action: ReviewAction;
@@ -79,10 +79,20 @@ export function ReviewActions({
 						value={comment}
 						onChange={(event) => setComment(event.target.value)}
 					/>
+					{rejecting !== content.version && (
+						<Notice tone="warning">
+							The content changed while you were writing. Read it again.{" "}
+							<Button onClick={() => setRejecting(content.version)}>
+								I have read the new version
+							</Button>
+						</Notice>
+					)}
 					<div className="flex gap-2">
 						<Button
 							variant="danger"
-							disabled={disabled || !comment.trim()}
+							disabled={
+								disabled || !comment.trim() || rejecting !== content.version
+							}
 							onClick={() =>
 								transition.mutate({
 									action: "reject",

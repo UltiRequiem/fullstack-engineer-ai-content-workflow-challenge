@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useWrite } from "../api/queries";
 import type { ContentDetail } from "../api/types";
 import { LOCALES } from "../labels";
+import { ProviderSelect } from "./ProviderSelect";
 import { Badge, Button, Card, ErrorNotice, Select, StateBadge } from "./ui";
 
 export function Translations({
@@ -20,12 +21,14 @@ export function Translations({
 		locales.includes("es-ES") ? "es-ES" : (locales[0] ?? ""),
 	);
 	const existing = content.translations.find((item) => item.locale === locale);
+	const [provider, setProvider] = useState("");
 	const translate = useWrite(() =>
 		api.generate(content.id, {
 			kind: "translate",
 			expected_version: content.version,
 			target_locale: locale,
 			expected_target_version: existing?.version ?? null,
+			provider: provider || undefined,
 		}),
 	);
 	const canTranslate = content.allowed_actions.includes("translate");
@@ -39,7 +42,9 @@ export function Translations({
 		? "This translation is being written."
 		: existing?.review_state === "approved"
 			? "This translation is approved. Reopen it to translate again."
-			: null;
+			: existing?.review_state === "rejected"
+				? "This translation was rejected. Open it to translate again with the feedback."
+				: null;
 
 	function start() {
 		if (
@@ -68,9 +73,7 @@ export function Translations({
 							</Link>
 							{item.busy && <Badge>AI is writing…</Badge>}
 							{item.last_error && (
-								<Badge className="bg-red-100 text-red-800">
-									{item.last_error}
-								</Badge>
+								<Badge className="bg-red-100 text-red-800">AI failed</Badge>
 							)}
 							{item.source_changed && (
 								<Badge className="bg-amber-100 text-amber-900">
@@ -106,6 +109,7 @@ export function Translations({
 							{existing ? "Translate again" : "Translate"}
 						</Button>
 					</div>
+					<ProviderSelect value={provider} onChange={setProvider} />
 					{blocked && <p className="text-gray-500 text-sm">{blocked}</p>}
 					<ErrorNotice error={translate.error} />
 				</>

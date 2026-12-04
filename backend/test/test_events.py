@@ -61,6 +61,19 @@ async def test_losing_the_database_connection_ends_in_a_resync(
         assert broker.listening.is_set()
 
 
+async def test_a_garbled_notification_does_not_stop_the_listener(
+    broker: EventBroker,
+) -> None:
+    with broker.subscribe() as queue:
+        async with get_sessionmaker()() as session:
+            await session.execute(
+                text("SELECT pg_notify('content_events', 'not json')")
+            )
+            await session.commit()
+
+        assert await next_event(queue) == RESYNC
+
+
 def test_a_client_that_falls_behind_is_told_to_resync() -> None:
     broker = EventBroker(get_settings().database_url, queue_size=2)
     with broker.subscribe() as queue:

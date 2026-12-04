@@ -1,4 +1,7 @@
-"""Request and response bodies. `frontend/src/api/types.ts` mirrors this file."""
+"""Request and response bodies, used by routes and services.
+
+`frontend/src/api/types.ts` mirrors this file.
+"""
 
 import uuid
 from datetime import datetime
@@ -92,7 +95,7 @@ class GenerationIn(Input):
     expected_version: int
     kind: GenerationKind
     instructions: Note | None = None
-    provider: str | None = None
+    provider: Annotated[str, StringConstraints(pattern=r"^[a-z]{1,32}$")] | None = None
     target_locale: Locale | None = None
     # Translations only: the version of the existing translation, or null if none.
     expected_target_version: int | None = None

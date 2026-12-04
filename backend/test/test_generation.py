@@ -500,3 +500,91 @@ async def test_a_failure_is_forgotten_once_someone_writes_newer_text(
 
     assert failed["last_error"]
     assert edited.json()["last_error"] is None
+
+
+async def test_a_result_for_an_expired_run_is_dropped(
+    client: AsyncClient, runner: GenerationRunner, provider: ScriptedProvider
+) -> None:
+    piece = await create_piece(client)
+    gate = provider.hold(Draft)
+    await start(client, piece, "generate")
+    await provider.called(Draft).wait()
+    async with get_sessionmaker()() as session:
+        await session.execute(
+            update(AIGeneration).values(created_at=func.now() - timedelta(minutes=6))
+        )
+        await session.commit()
+    expired = await read(client, piece["id"])
+
+    gate.set()
+    await runner.drain()
+    after = await read(client, piece["id"])
+
+    assert expired["busy"] is False
+    assert (after["versions"], after["version"]) == ([], expired["version"])
+    assert after["generations"][0]["error_code"] == "interrupted"
+
+
+async def test_two_simultaneous_analyses_are_serialized_by_the_row_lock(
+    client: AsyncClient, provider: ScriptedProvider
+) -> None:
+    piece = await create_piece(client, with_text=True)
+    provider.hold(TextAnalysis)
+
+    async with get_sessionmaker()() as blocker:
+        await blocker.execute(
+            select(ContentPiece)
+            .where(ContentPiece.id == uuid.UUID(piece["id"]))
+            .with_for_update()
+        )
+        requests = [
+            asyncio.create_task(start(client, piece, "analyze")) for _ in range(2)
+        ]
+        await asyncio.sleep(0.2)
+        await blocker.rollback()
+    accepted, refused = sorted(
+        await asyncio.gather(*requests), key=lambda r: r.status_code
+    )
+
+    # Analysis bumps no version, so without the lock both would pass the check
+    # and the loser would surface as a database conflict instead.
+    assert accepted.status_code == 202
+    assert code(refused) == (409, "generation_running")
+
+
+async def test_a_first_translation_written_by_hand_tracks_its_source(
+    client: AsyncClient, runner: GenerationRunner, provider: ScriptedProvider
+) -> None:
+    source = await create_piece(client, with_text=True)
+    provider.failures[Translation] = AIError(AIErrorCode.UNAVAILABLE)
+    target_id = (await translate(client, source)).json()["piece_id"]
+    await runner.drain()
+    target = await read(client, target_id)
+
+    written = await client.put(
+        f"/api/content/{target_id}/text",
+        json={
+            "expected_version": target["version"],
+            "headline": "Frío",
+            "body": "Todo.",
+        },
+    )
+    await client.put(
+        f"/api/content/{source['id']}/text",
+        json={"expected_version": source["version"], "headline": "New", "body": "New"},
+    )
+
+    assert written.json()["source_changed"] is False
+    assert (await read(client, target_id))["source_changed"] is True
+
+
+async def test_an_odd_provider_name_is_a_validation_error(client: AsyncClient) -> None:
+    piece = await create_piece(client)
+
+    response = await client.post(
+        f"/api/content/{piece['id']}/generations",
+        content=rb'{"expected_version":1,"kind":"generate","provider":"\ud800"}',
+        headers={"content-type": "application/json"},
+    )
+
+    assert code(response) == (422, "validation_error")

@@ -10,7 +10,7 @@ Defined in `backend/src/app/ai/tasks.py`. Each is one structured call.
 | Task | Input | Output | Effect |
 | --- | --- | --- | --- |
 | `generate` | campaign, brief, voice, content kind, locale, current draft, reviewer feedback | `headline`, `body` | New version, state `ai_suggested` |
-| `translate` | campaign context, source text, target locale, current translation, feedback | `headline`, `body`, `localization_notes`, `back_translation` | New version on the translation piece |
+| `translate` | campaign context, piece name and brief, source text, target locale, current translation, feedback | `headline`, `body`, `localization_notes`, `back_translation` | New version on the translation piece |
 | `analyze` | one version's text | `keywords`, `tone`, `sentiment` | Annotates that version |
 
 `analyze` runs automatically after every AI draft or translation, and on demand
@@ -68,6 +68,10 @@ a model that does not support that parameter will be rejected.
   so a value cannot close its block or open another.
 - Locales are validated by pattern and content kinds are an enum, since both are
   placed in the system prompt.
+- The drafting and translation prompts state the length limits the output is
+  validated against (300 characters of headline, 10000 of body). A source text
+  close to the limit can still translate into something longer, which fails the
+  run.
 - `PROMPT_VERSION` is stored with every run. Bump it when a prompt changes.
 
 ## Output is untrusted
@@ -93,7 +97,7 @@ React escapes all model text when rendering it.
 | Code | Trigger | User sees |
 | --- | --- | --- |
 | `refusal` | model declines, or OpenAI content filter | The model declined; adjust the brief |
-| `truncated` | output token limit (8000) | Ran out of output space |
+| `truncated` | output token limit (16000) | Ran out of output space |
 | `invalid_output` | wrong shape, over length limits, unexpected stop reason | Unexpected shape |
 | `rate_limited` | HTTP 429 | Try again shortly |
 | `timeout` | SDK timeout or the 120 s ceiling | Took too long |

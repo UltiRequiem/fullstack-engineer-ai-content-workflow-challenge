@@ -16,8 +16,9 @@ from app.ai.provider import (
 
 logger = logging.getLogger(__name__)
 
-# Room for thinking plus a few thousand words; short enough not to need streaming.
-MAX_TOKENS = 8000
+# Room for thinking, a long translation and its back-translation, while still
+# short enough not to need streaming.
+MAX_TOKENS = 16_000
 
 
 class AnthropicProvider:

@@ -12,6 +12,14 @@ interface Draft {
 	baseVersion: number;
 }
 
+// Unsaved text per piece, so following a link does not throw it away. A reload
+// would, so the browser is asked to confirm that.
+export const unsavedDrafts = new Map<string, Draft>();
+
+window.addEventListener("beforeunload", (event) => {
+	if (unsavedDrafts.size > 0) event.preventDefault();
+});
+
 export function Editor({
 	content,
 	onDirtyChange,
@@ -21,7 +29,14 @@ export function Editor({
 }) {
 	// `null` means no unsaved changes: show whatever the server has now. While
 	// there is a draft, refetches never touch it.
-	const [draft, setDraft] = useState<Draft | null>(null);
+	const [draft, setDraftState] = useState<Draft | null>(
+		() => unsavedDrafts.get(content.id) ?? null,
+	);
+	const setDraft = (next: Draft | null) => {
+		if (next) unsavedDrafts.set(content.id, next);
+		else unsavedDrafts.delete(content.id);
+		setDraftState(next);
+	};
 	const [reviewer] = useReviewer();
 	const show = useShowContent();
 	const current = content.versions[0];
@@ -61,7 +76,9 @@ export function Editor({
 		setDraft(null);
 		save.reset();
 	};
-	const outdated = draft !== null && draft.baseVersion !== content.version;
+	// While our own save is in flight, a newer version is probably that save.
+	const outdated =
+		draft !== null && !save.isPending && draft.baseVersion !== content.version;
 	const conflict = save.error instanceof ApiError && save.error.status === 409;
 
 	return (
@@ -70,7 +87,7 @@ export function Editor({
 				label="Headline"
 				maxLength={300}
 				value={text.headline}
-				readOnly={!editable}
+				readOnly={!editable || save.isPending}
 				onChange={(event) => change("headline", event.target.value)}
 			/>
 			<TextArea
@@ -78,7 +95,7 @@ export function Editor({
 				rows={6}
 				maxLength={10000}
 				value={text.body}
-				readOnly={!editable}
+				readOnly={!editable || save.isPending}
 				onChange={(event) => change("body", event.target.value)}
 			/>
 			{content.review_state === "approved" && (

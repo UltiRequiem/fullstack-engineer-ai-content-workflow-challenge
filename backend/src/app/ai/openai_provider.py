@@ -17,7 +17,7 @@ from app.ai.provider import (
 
 logger = logging.getLogger(__name__)
 
-MAX_OUTPUT_TOKENS = 8000
+MAX_OUTPUT_TOKENS = 16_000
 
 
 class OpenAIProvider:

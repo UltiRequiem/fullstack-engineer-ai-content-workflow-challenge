@@ -29,14 +29,16 @@ flowchart LR
 | Part | Role | Code |
 | --- | --- | --- |
 | Routes | HTTP in, HTTP out; no rules | `backend/src/app/api/` |
+| Schemas | Request and response bodies, shared by routes and services | `backend/src/app/schemas.py` |
 | Domain | The review state machine, pure functions | `backend/src/app/domain/review.py` |
 | Services | Transactions, locking, AI run lifecycle | `backend/src/app/services/` |
 | AI | Provider protocol, three prompts, adapters | `backend/src/app/ai/` |
 | Events | `NOTIFY` on write, one `LISTEN` per process | `backend/src/app/events/` |
 | Web | Three pages; server state lives in TanStack Query | `frontend/src/` |
 
-Dependencies point one way: routes call services, services call the domain, the
-AI layer and the database. The AI layer knows nothing about HTTP or tables.
+Routes call services; services use the domain, the AI layer and the database.
+The domain imports nothing from the rest of the app, and the provider adapters
+know nothing about routes or tables.
 
 ## Data model
 
@@ -113,8 +115,10 @@ stateDiagram-v2
 ```
 
 - All rules live in `domain/review.py`. Nothing else assigns a state.
-- The server sends `allowed_actions` with each piece. The UI renders those
-  buttons and has no second copy of the rules.
+- The server sends `allowed_actions` with each piece and the UI renders buttons
+  from it. The one exception is the translations list on an original, which
+  also explains why a locale is unavailable (busy, approved, rejected); the
+  server enforces the rules either way.
 - Approved text is locked until someone reopens it.
 - A human edit of AI text lands in `reviewed`: the person has read and changed
   it. Approval is still a separate action.
@@ -156,7 +160,7 @@ sequenceDiagram
 | Model call exceeds 120 s | Run `failed (timeout)` |
 | API shuts down | Tasks are cancelled and marked `interrupted` |
 | API is killed | At startup, leftover `running` runs are marked `interrupted` |
-| Failure cannot be written (database down) | Retried with backoff; a run still `running` after 5 minutes expires when its piece is next read or written |
+| Failure cannot be written (database down) | Retried with backoff; a run still `running` after 5 minutes expires when its piece is next read or written (an open page re-reads a busy piece every 30 s) |
 | A late result arrives for a finished run | Ignored: every finisher locks the run and acts only if it is `running` |
 
 ## Concurrency
