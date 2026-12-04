@@ -1,19 +1,31 @@
 # ACME Global Media: AI content workflow
 
-Solution to the [NaNLABS fullstack challenge](docs/challenge.md): campaigns,
-AI-generated and localized content drafts, human review, and live updates.
+Solution to the [NaNLABS fullstack challenge](docs/challenge.md). Teams create
+campaigns, let a model draft and localize content, and review every suggestion
+before it is approved. All open browsers update live.
 
-> Status: development environment only. Features are not built yet.
+FastAPI + PostgreSQL + React (Vite), Anthropic and OpenAI SDKs, Docker.
 
-## Run with Docker
+![Reviewing an AI draft](docs/screenshots/review.png)
+
+## Run it
 
 ```bash
 docker compose up --build
 ```
 
-Web: <http://localhost:8080>. API docs: <http://localhost:8000/api/docs>.
+- Web: <http://localhost:8080> (click **Create sample campaign**)
+- API docs: <http://localhost:8000/api/docs>
 
-## Develop on the host
+No API key is needed: without one the app uses an offline **fake provider**,
+labeled as such in the UI. For real drafts:
+
+```bash
+cp .env.example .env     # set ANTHROPIC_API_KEY or OPENAI_API_KEY
+docker compose up --build
+```
+
+### Develop on the host
 
 Requires Docker, [uv](https://docs.astral.sh/uv/), Node 24+ and
 [pnpm](https://pnpm.io).
@@ -24,12 +36,119 @@ make dev     # Postgres in Docker, API on :8000, web on :5173
 make check   # lint, typecheck, tests, build
 ```
 
-Configuration is optional locally; see [.env.example](.env.example).
+## What it does
+
+| Requirement | Where |
+| --- | --- |
+| Campaigns with content pieces | Dashboard and campaign page; `/api/campaigns` |
+| AI drafts (headline, body) | **Generate draft** / **Regenerate** with instructions |
+| Translation and localization | **Translate**: a linked piece per locale, with notes and back-translation |
+| Keywords, tone, sentiment | Automatic after each AI version; **Analyze** for human text |
+| Review workflow | Draft → Suggested by AI → Reviewed → Approved / Rejected, plus reopen |
+| Accept, edit, reject | **Mark reviewed**, edit in place, **Approve**, **Reject** with a reason |
+| Real-time updates | Server-sent events fed by Postgres `LISTEN/NOTIFY` |
+| Two model vendors | Anthropic and OpenAI behind one protocol; pick per request when both are configured |
+
+![Reviewing a translation](docs/screenshots/translation.png)
+
+## Documentation
+
+- [Architecture](docs/architecture.md): diagrams, data model, workflow,
+  concurrency, tradeoffs.
+- [AI design](docs/ai-design.md): prompts, structured output, failure modes,
+  prompt injection, what is not verified.
+- [Onboarding](docs/onboarding.md): code tour, API, tests, how to extend it.
 
 ## Layout
 
-| Path        | Contents                                   |
-| ----------- | ------------------------------------------ |
-| `backend/`  | FastAPI, SQLAlchemy, Alembic (Python 3.13) |
-| `frontend/` | React, TypeScript, Vite                    |
-| `docs/`     | Challenge brief and project documentation  |
+| Path | Contents |
+| --- | --- |
+| `backend/src/app/` | `domain` (rules), `services`, `ai`, `events`, `api` |
+| `backend/migrations/` | Alembic |
+| `backend/test/` | pytest against a real Postgres |
+| `frontend/src/` | `pages`, `components`, `hooks`, `api`, `test` |
+| `compose.yml` | Postgres, API, nginx serving the web app and proxying `/api` |
+| `.github/workflows/ci.yml` | Lint, types, tests, build, and a compose smoke test |
+
+Biome replaces the `.prettierrc.js` and `eslint.config.mjs` of the suggested
+layout: one tool for formatting and linting. The backend uses ruff and mypy
+(strict).
+
+## Decisions and tradeoffs
+
+| Decision | Reason | Tradeoff |
+| --- | --- | --- |
+| Python + FastAPI | Typed request and response models, async fits slow model calls | |
+| **REST** rather than GraphQL | The domain is resources plus a few commands, with one client. Status codes carry conflicts well, and OpenAPI comes free | The detail endpoint returns more than some views need |
+| **SSE** rather than WebSockets | Only the server pushes | A second channel would be needed for presence or co-editing |
+| Postgres `LISTEN/NOTIFY` | Events are delivered only on commit, with no extra service | Not durable; clients refetch after any gap |
+| `202` + in-process tasks | Nobody waits on a request, everyone sees progress | Assumes one API process; a job queue is the next step |
+| Server-owned state machine | One pure module; the UI renders `allowed_actions` | |
+| Versioned text, optimistic lock and row lock | No lost updates between people, or between people and the model | Conflicts are reported, not merged |
+| Own provider protocol, **no LangChain** | The "chain" is generate or translate, then analyze: a few lines of code | Revisit with tools, retrieval or branching |
+| No Redis, Kafka or Kubernetes | Nothing here needs them yet | |
+| Fake provider | The full flow runs, and is tested, without keys or cost | Placeholder text, clearly labeled |
+
+The longer version is in [architecture](docs/architecture.md#tradeoffs).
+
+## AI design in short
+
+- Three structured calls: generate, translate (with localization notes and a
+  back-translation), analyze.
+- Model output is untrusted: stop reason first, then schema validation. A bad
+  answer fails the run and leaves content untouched.
+- User text goes into prompts as delimited data. That reduces prompt injection
+  risk; the real limits are no tools and mandatory human approval.
+- Every run records provider, model, prompt version, tokens and latency.
+
+## Testing
+
+`make check` runs ruff, mypy, pytest (against Postgres), Biome, `tsc`, Vitest
+and the production build. CI runs the same and then starts the compose stack.
+
+The backend tests cover each review transition, stale writes, double
+generation, simultaneous first translations, failures of each provider
+(through the real SDK clients with mocked HTTP), interrupted and expired runs,
+and live events over a real server.
+
+**Not verified:** no request has been sent to a real Anthropic or OpenAI model.
+The adapters are tested only against mocked responses.
+
+## Assumptions
+
+- "Reviewed" means a person has read the text; approval is a second, explicit
+  step. Editing AI text counts as reviewing it.
+- A campaign has one source language; translations are made from original
+  pieces, not from other translations.
+- Everyone using the app is a trusted team member.
+- Content is short marketing copy: a headline and a body.
+
+## Limitations
+
+- No authentication, roles or rate limiting. Ports bind to `127.0.0.1`.
+- One API process.
+- No pagination, deletion, campaign editing or version restore.
+- No evaluation of model output quality.
+
+## Next steps
+
+1. Authentication and roles (who may approve), then per-team spend limits.
+2. Move AI runs to a worker with a durable queue, so the API can scale out.
+3. An eval set for the three prompts.
+4. Frontend types generated from OpenAPI.
+5. Side-by-side provider comparison and a version diff view.
+6. Browser end-to-end tests in CI.
+
+## How AI tools were used
+
+I built this with Claude Code. From the challenge brief and my constraints it
+produced a written plan, which went through two rounds of review by separate AI
+reviewers before implementation. Claude Code then wrote the code, tests and
+documentation in small commits.
+
+What was checked, beyond the automated tests: the Docker stack was driven by a
+temporary script with two browser sessions (live updates, stale saves, review
+flow, translation), and with the API and the database restarted underneath it.
+That found problems that were then fixed, among them nginx keeping a stale
+address after the API container was recreated, and an old AI error staying on a
+piece after a person had rewritten it.
