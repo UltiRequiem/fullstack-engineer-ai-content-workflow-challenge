@@ -200,6 +200,8 @@ class ReviewEventOut(Output):
 
 class SourceText(BaseModel):
     piece_id: uuid.UUID
+    # Sent back when asking to translate the original again.
+    version: int
     locale: str
     headline: str
     body: str

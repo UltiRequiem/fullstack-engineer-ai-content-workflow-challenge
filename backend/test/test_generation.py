@@ -478,3 +478,25 @@ async def test_reading_a_piece_expires_a_stale_run_and_ignores_its_late_result(
 
     assert expired["generations"][0]["error_code"] == "interrupted"
     assert (await read(client, piece_id))["versions"] == []
+
+
+async def test_a_failure_is_forgotten_once_someone_writes_newer_text(
+    client: AsyncClient, runner: GenerationRunner, provider: ScriptedProvider
+) -> None:
+    piece = await create_piece(client, with_text=True)
+    provider.failures[Draft] = AIError(AIErrorCode.UNAVAILABLE)
+    await start(client, piece, "generate")
+    await runner.drain()
+    failed = await read(client, piece["id"])
+
+    edited = await client.put(
+        f"/api/content/{piece['id']}/text",
+        json={
+            "expected_version": failed["version"],
+            "headline": "Mine",
+            "body": "Mine",
+        },
+    )
+
+    assert failed["last_error"]
+    assert edited.json()["last_error"] is None

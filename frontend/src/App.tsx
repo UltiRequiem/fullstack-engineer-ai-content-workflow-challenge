@@ -1,8 +1,10 @@
 import { BrowserRouter, Link, Route, Routes, useParams } from "react-router";
 import { useProviders } from "./api/queries";
-import { Notice } from "./components/ui";
+import { Badge, Notice } from "./components/ui";
+import { useLiveEvents } from "./hooks/useLiveEvents";
 import { useReviewer } from "./hooks/useReviewer";
 import { CampaignPage } from "./pages/CampaignPage";
+import { ContentPage } from "./pages/ContentPage";
 import { DashboardPage } from "./pages/DashboardPage";
 
 export function App() {
@@ -14,6 +16,7 @@ export function App() {
 }
 
 function Layout() {
+	const live = useLiveEvents();
 	const providers = useProviders();
 	const [reviewer, setReviewer] = useReviewer();
 	const fake = providers.data?.providers.some((provider) => provider.is_fake);
@@ -25,6 +28,15 @@ function Layout() {
 					<Link to="/" className="mr-auto font-semibold">
 						ACME Content Workflow
 					</Link>
+					<Badge
+						className={
+							live === "live"
+								? "bg-green-100 text-green-800"
+								: "bg-amber-100 text-amber-900"
+						}
+					>
+						{live === "live" ? "Live" : `${live}…`}
+					</Badge>
 					<input
 						aria-label="Your name"
 						placeholder="Your name (optional)"
@@ -45,6 +57,7 @@ function Layout() {
 				<Routes>
 					<Route path="/" element={<DashboardPage />} />
 					<Route path="/campaigns/:id" element={<ById page={CampaignPage} />} />
+					<Route path="/content/:id" element={<ById page={ContentPage} />} />
 					<Route path="*" element={<p>Page not found.</p>} />
 				</Routes>
 			</main>

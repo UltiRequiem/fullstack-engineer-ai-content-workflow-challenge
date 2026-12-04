@@ -277,8 +277,11 @@ async def summarize(
                 and source
                 and version.source_version_id != source.id
             ),
+            # A failure stops mattering once someone has written newer text.
             last_error=run.error_message
-            if run and run.status is GenerationStatus.FAILED
+            if run
+            and run.status is GenerationStatus.FAILED
+            and (version is None or version.created_at < run.created_at)
             else None,
         )
 
@@ -331,6 +334,7 @@ async def get_detail(
             text = await session.get_one(ContentVersion, original.current_version_id)
             source = schemas.SourceText(
                 piece_id=original.id,
+                version=original.version,
                 locale=original.locale,
                 headline=text.headline,
                 body=text.body,
