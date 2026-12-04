@@ -8,6 +8,7 @@ announce it, commit.
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -85,7 +86,7 @@ async def add_version(
     origin: VersionOrigin,
     generation_id: uuid.UUID | None = None,
     source_version_id: uuid.UUID | None = None,
-    localization: dict[str, object] | None = None,
+    localization: dict[str, Any] | None = None,
 ) -> ContentVersion:
     """Append a version and make it current. The caller holds the piece lock."""
     latest = await session.scalar(

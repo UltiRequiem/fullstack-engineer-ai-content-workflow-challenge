@@ -214,3 +214,14 @@ class ContentDetail(PieceSummary):
     review_events: list[ReviewEventOut]
     source: SourceText | None
     translations: list[PieceSummary]
+
+
+class ProviderOut(BaseModel):
+    name: str
+    model: str
+    is_fake: bool
+
+
+class ProvidersOut(BaseModel):
+    default: str
+    providers: list[ProviderOut]
