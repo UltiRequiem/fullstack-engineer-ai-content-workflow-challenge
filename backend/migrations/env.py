@@ -3,13 +3,14 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from app import models  # noqa: F401
 from app.config import get_settings
 from app.db import Base
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name)
 
-# Import model modules here so autogenerate sees their tables.
+# Imported for its side effect: autogenerate has to see the tables.
 target_metadata = Base.metadata
 
 
