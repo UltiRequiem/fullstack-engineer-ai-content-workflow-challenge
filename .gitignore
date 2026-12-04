@@ -1,0 +1,20 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Agent tooling: skills are shared, local settings stay private
+.claude/*
+!.claude/skills/
