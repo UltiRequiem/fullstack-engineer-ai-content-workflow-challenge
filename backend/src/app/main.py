@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import campaigns, content, health
+from app.api.errors import register_error_handlers
 
 
 def create_app() -> FastAPI:
@@ -9,7 +10,9 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
     )
-    app.include_router(health.router, prefix="/api")
+    register_error_handlers(app)
+    for router in (health.router, campaigns.router, content.router):
+        app.include_router(router, prefix="/api")
     return app
 
 
