@@ -19,7 +19,7 @@ migrate: db
 	cd backend && uv run alembic upgrade head
 
 api:
-	cd backend && uv run uvicorn app.main:app --reload --port 8000
+	cd backend && uv run uvicorn app.main:app --reload --port 8000 --timeout-graceful-shutdown 3
 
 web:
 	cd frontend && pnpm dev
