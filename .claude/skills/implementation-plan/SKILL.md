@@ -18,8 +18,7 @@ research (probes) -> draft plan -> review rounds -> final readiness review
 Artifacts live under `.artifacts/` (see `.artifacts/AGENTS.md`):
 `.artifacts/YYYY/MM/YYYYMMDD--<slug>/` with `plan.md`, `review-log.md`,
 `handoff-prompt.md`, `review-handoff-prompt.md`. Reuse the folder for the same
-work unit. Work folders stay local (`.git/info/exclude`); this repo is a public
-fork.
+work unit. Work folders stay local (`.gitignore`); this repo is a public fork.
 
 ## 0. Rules
 
@@ -30,7 +29,9 @@ fork.
 - Throwaway infrastructure only: your own containers, unusual host ports,
   removed afterwards. Never stop containers you did not start.
 - No paid AI calls without the user's yes. Use mock transports or the fake
-  provider.
+  provider; OpenRouter free models are limited to about 50 requests a day.
+- This project's Postgres is on host port 5433 and its compose project is
+  `content-workflow`; backend tests use the `content_test` database.
 - Repo facts are labeled as facts; everything else is an assumption listed under
   "Open questions" with a recommended default.
 
@@ -38,7 +39,8 @@ fork.
 
 - Restate the outcome and how success is recognized.
 - Read `CLAUDE.md`, `docs/challenge.md` (the requirements being graded), and the
-  maintained docs under `docs/`.
+  maintained docs under `docs/`. `docs/onboarding.md` gives the reading order and
+  the checklists for adding a provider, a review state or a field.
 - Check what already exists: `git log`, `gh pr list -R <fork>`, grep for the
   symbols the request says are missing. Plan only what is left.
 - Trace callers and data flow (router -> service -> domain -> database ->
@@ -50,8 +52,9 @@ A probe is throwaway code that proves or disproves one assumption, e.g.:
 
 - a script against throwaway Postgres for a race, a `NOTIFY` behavior, or a
   migration on a populated table;
-- an SDK call with a mock HTTP transport to see the request body and how
-  refusal, truncation, and invalid JSON surface;
+- an Anthropic or OpenAI SDK call with a mock HTTP transport (both use
+  `httpx2`) to see the request body and how refusal, truncation, and invalid
+  JSON surface, as in `backend/test/test_providers.py`;
 - an SSE request through the nginx config.
 
 Record each probe in the plan: what ran, result, what it changed.

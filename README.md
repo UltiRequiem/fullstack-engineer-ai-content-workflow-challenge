@@ -151,7 +151,9 @@ mocked responses.
 I built this with Claude Code. From the challenge brief and my constraints it
 produced a written plan, which went through two rounds of review by separate AI
 reviewers before implementation. Claude Code then wrote the code, tests and
-documentation in small commits. After the first version I added a requirement:
+documentation in small commits. The project rules and the planning and review
+workflows it followed are in [CLAUDE.md](CLAUDE.md) and
+[.claude/skills](.claude/skills). After the first version I added a requirement:
 the app must be able to use real models at no cost, which is why OpenRouter's
 free models are supported.
 

@@ -30,7 +30,7 @@ make check      # lint, typecheck, test, build
 make format
 cd backend && uv run pytest test/test_health.py -q
 cd backend && uv run alembic revision --autogenerate -m "message"
-cd frontend && pnpm vitest run src/App.test.tsx
+cd frontend && pnpm vitest run src/test/ContentPage.test.tsx
 ```
 
 Postgres is published on host port 5433.
@@ -44,6 +44,13 @@ Postgres is published on host port 5433.
 - Comments explain why. Commits are conventional (`feat:`, `fix:`, `docs:`,
   `chore:`), one reviewable step each.
 - Docs: plain present tense, concrete paths and commands.
+
+## Where things are
+
+- Code tour, API and how-to-change checklists: `docs/onboarding.md`.
+- Design and tradeoffs: `docs/architecture.md`, `docs/ai-design.md`.
+- Workflows: `.claude/skills/implementation-plan` before a cross-cutting change,
+  `.claude/skills/pr-review` before submitting.
 
 ## Git
 
